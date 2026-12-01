@@ -20,6 +20,7 @@ export function HeartbeatCumulativeChart({
     cumulative = [],
     width = 900,
     height = 260,
+    domain = undefined,
     stateOrder = [],
     colorOf = () => "#cfcfcf",
     tickFormat = (value) => value.toLocaleDateString(),
@@ -49,9 +50,11 @@ export function HeartbeatCumulativeChart({
     }, [cumulative])
 
     const xScale = useMemo(() => scaleTime({
-        domain: [_.get(cumulative, [0, "date"], 0), _.get(cumulative, [cumulative.length - 1, "date"], 1)],
+        domain: _.isArray(domain) && domain.length === 2
+            ? domain
+            : [_.get(cumulative, [0, "date"], 0), _.get(cumulative, [cumulative.length - 1, "date"], 1)],
         range: [0, chartWidth]
-    }), [cumulative, chartWidth])
+    }), [cumulative, chartWidth, domain])
 
     const yScale = useMemo(() => scaleLinear({
         domain: [0, yMax],
@@ -116,6 +119,7 @@ HeartbeatCumulativeChart.propTypes = {
     cumulative: PropTypes.array.isRequired,
     width: PropTypes.number,
     height: PropTypes.number,
+    domain: PropTypes.arrayOf(PropTypes.number),
     stateOrder: PropTypes.array,
     colorOf: PropTypes.func,
     tickFormat: PropTypes.func,

@@ -7,7 +7,7 @@ import { SVG } from "../base/SVG"
 import { useTooltip, useTooltipInPortal } from "@visx/tooltip"
 import { localPoint } from "@visx/event"
 
-const MARGINS = { left: 12, right: 12, top: 6, bottom: 25 }
+const MARGINS = { left: 50, right: 12, top: 6, bottom: 25 }
 const ROW_HEIGHT = 12
 const BAR_HEIGHT = 4
 
@@ -15,6 +15,7 @@ const chartProps = {
     rows: PropTypes.array.isRequired,
     width: PropTypes.number,
     days: PropTypes.number,
+    domain: PropTypes.arrayOf(PropTypes.number),
     sizeBySampleCount: PropTypes.bool,
     colorOf: PropTypes.func,
     tickFormat: PropTypes.func,
@@ -38,6 +39,7 @@ export function HeartbeatLaneChart({
     rows = [],
     width = 900,
     days = 180,
+    domain = undefined,
     sizeBySampleCount = false,
     colorOf = () => "#cfcfcf",
     tickFormat = (value) => value.toLocaleDateString(),
@@ -59,9 +61,9 @@ export function HeartbeatLaneChart({
     const windowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
 
     const xScale = useMemo(() => scaleTime({
-        domain: [windowStart, windowEnd],
+        domain: _.isArray(domain) && domain.length === 2 ? domain : [windowStart, windowEnd],
         range: [0, chartWidth]
-    }), [chartWidth, windowStart, windowEnd])
+    }), [chartWidth, domain, windowStart, windowEnd])
 
     const radiusScale = useMemo(() => {
         const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
