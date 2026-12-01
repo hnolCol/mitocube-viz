@@ -114,6 +114,7 @@ export function HeartbeatLaneChart({
                             height={ROW_HEIGHT}
                             fill="#ececec"
                             rx={2}
+                            pointerEvents="none"
                         />
                     ) : null}
                     {rows.map((row, rowIdx) => {
@@ -171,7 +172,7 @@ export function HeartbeatLaneChart({
                 </g>
             </SVG>
             {tooltipOpen && tooltipData ? (
-                <TooltipInPortal top={tooltipTop} left={tooltipLeft} style={{ zIndex: 1000 }}>
+                <TooltipInPortal top={tooltipTop} left={tooltipLeft} style={{ zIndex: 1000, pointerEvents: "none" }}>
                     {_.isFunction(renderTooltip) ? renderTooltip(tooltipData) : null}
                 </TooltipInPortal>
             ) : null}
