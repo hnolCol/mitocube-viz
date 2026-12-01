@@ -54,11 +54,14 @@ export function HeartbeatLaneChart({
     const height = MARGINS.top + MARGINS.bottom + Math.max(rows.length, 1) * ROW_HEIGHT
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
     const windowStart = now - days * 86400000
+    // right padding so today is pressed against the very right edge of the plot with
+    // some breathing room for the markers and the last tick label
+    const windowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
 
     const xScale = useMemo(() => scaleTime({
-        domain: [windowStart, now],
+        domain: [windowStart, windowEnd],
         range: [0, chartWidth]
-    }), [chartWidth, now, windowStart])
+    }), [chartWidth, windowStart, windowEnd])
 
     const radiusScale = useMemo(() => {
         const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
@@ -73,7 +76,7 @@ export function HeartbeatLaneChart({
             return
         }
         const row = rows[rowIdx]
-        const time = xScale.invert(coords.x - MARGINS.left).valueOf()
+        const time = Math.min(xScale.invert(coords.x - MARGINS.left).valueOf(), now)
         const segment = row.segments.find(
             (segment) => time >= Math.max(segment.start, windowStart) && time <= segment.end
         ) || null
@@ -162,7 +165,7 @@ export function HeartbeatLaneChart({
                     <AxisBottom
                         top={Math.max(rows.length, 1) * ROW_HEIGHT}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 90), 3)}
+                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
                         tickFormat={tickFormat}
                     />
                 </g>

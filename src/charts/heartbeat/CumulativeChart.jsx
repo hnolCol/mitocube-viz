@@ -98,7 +98,7 @@ export function HeartbeatCumulativeChart({
                     <AxisBottom
                         top={chartHeight}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 90), 3)}
+                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
                         tickFormat={tickFormat}
                     />
                 </g>
