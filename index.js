@@ -39,6 +39,8 @@ import { MONTH_LABELS, DAY_MS, parseYearMonth, groupByYearMonth,totalDurationByS
 import { median } from "./src/utils/stats"
 import { normalizeQuantiles } from "./src/utils/quantiles"
 import { SERIES_COLORS, seriesColor } from "./src/colors/series"
+import { HeartbeatLaneChart } from "./src/charts/heartbeat/LaneChart"
+import { HeartbeatCumulativeChart } from "./src/charts/heartbeat/CumulativeChart"
 
 export default {
 
@@ -80,6 +82,10 @@ export default {
             "MinimalBoxplot": MinimalBoxplot,
             "MinimalBoxplots": MinimalBoxplots
         },
+        "heartbeat": {
+            "HeartbeatLaneChart": HeartbeatLaneChart,
+            "HeartbeatCumulativeChart": HeartbeatCumulativeChart
+                    },
         "state": {
             "RingGauge": RingGauge,
             "ProportionBar": ProportionBar,
