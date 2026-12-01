@@ -8,25 +8,31 @@ import { useTooltip, useTooltipInPortal } from "@visx/tooltip"
 import { localPoint } from "@visx/event"
 
 const MARGINS = { left: 12, right: 12, top: 6, bottom: 25 }
-const ROW_HEIGHT = 16
+const ROW_HEIGHT = 12
+const BAR_HEIGHT = 4
 
-const segmentProps = {
+const chartProps = {
     rows: PropTypes.array.isRequired,
     width: PropTypes.number,
     days: PropTypes.number,
     sizeBySampleCount: PropTypes.bool,
     colorOf: PropTypes.func,
     tickFormat: PropTypes.func,
-    renderTooltip: PropTypes.func
+    renderTooltip: PropTypes.func,
+    formatValue: PropTypes.func
 }
 
 /**
  * @description Lane plot of state trajectories: one lane per entry (newest on top),
  * x axis is time ending today. Each state segment runs from the state-change date to
  * the next state change (or today) in the color returned by colorOf(state_tag), with
- * a circle marker at each state change, optionally sized by a numeric row value.
- * Hovering a segment or marker opens a tooltip whose content is rendered by the
- * renderTooltip render prop.
+ * a circle marker at each state change, optionally sized by a numeric row value
+ * (with a legend of representative circle sizes).
+ * Hovering is handled with a single mouse listener on the svg: the hovered lane is
+ * derived from the y axis coordinate (highlighting the lane with a grey background)
+ * and the hovered time from the x coordinate, which is much faster than per-item
+ * pointer events. The tooltip content is rendered by the renderTooltip render prop,
+ * which receives { row, segment, time }.
  */
 export function HeartbeatLaneChart({
     rows = [],
@@ -35,7 +41,8 @@ export function HeartbeatLaneChart({
     sizeBySampleCount = false,
     colorOf = () => "#cfcfcf",
     tickFormat = (value) => value.toLocaleDateString(),
-    renderTooltip = undefined
+    renderTooltip = undefined,
+    formatValue = (value) => String(value)
 }) {
     const {
         tooltipData, tooltipLeft, tooltipTop, tooltipOpen,
@@ -47,80 +54,118 @@ export function HeartbeatLaneChart({
     const height = MARGINS.top + MARGINS.bottom + Math.max(rows.length, 1) * ROW_HEIGHT
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
     const windowStart = now - days * 86400000
+    // right padding so today is pressed against the very right edge of the plot with
+    // some breathing room for the markers and the last tick label
+    const windowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
 
     const xScale = useMemo(() => scaleTime({
-        domain: [windowStart, now],
+        domain: [windowStart, windowEnd],
         range: [0, chartWidth]
-    }), [chartWidth, now, windowStart])
+    }), [chartWidth, windowStart, windowEnd])
 
     const radiusScale = useMemo(() => {
-        const maxSamples = _.get(_.maxBy(rows, "value"), "value", 1)
-        return scaleSqrt({ domain: [0, Math.max(maxSamples, 1)], range: [3, 9] })
+        const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
+        return scaleSqrt({ domain: [0, Math.max(maxValue, 1)], range: [2, 7] })
     }, [rows])
 
-    const handleHover = (event, datum) => {
+    const handleMouseMove = (event) => {
         const coords = localPoint(event.target.ownerSVGElement, event)
+        const rowIdx = Math.floor((coords.y - MARGINS.top) / ROW_HEIGHT)
+        if (rowIdx < 0 || rowIdx >= rows.length) {
+            hideTooltip()
+            return
+        }
+        const row = rows[rowIdx]
+        const time = Math.min(xScale.invert(coords.x - MARGINS.left).valueOf(), now)
+        const segment = row.segments.find(
+            (segment) => time >= Math.max(segment.start, windowStart) && time <= segment.end
+        ) || null
         showTooltip({
             tooltipLeft: coords.x,
             tooltipTop: coords.y,
-            tooltipData: datum
+            tooltipData: { row, segment, time, rowIdx }
         })
     }
+
+    const radiusLegendValues = useMemo(() => {
+        if (!sizeBySampleCount) return []
+        const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
+        return _.uniq([1, Math.max(Math.round(maxValue / 2), 2), Math.max(maxValue, 3)])
+    }, [rows, sizeBySampleCount])
 
     return (
         <div ref={containerRef}>
             <SVG width={width} height={height} svgID="heartbeat-lane">
                 <g transform={`translate(${MARGINS.left}, ${MARGINS.top})`}>
+                    <rect
+                        x={0}
+                        y={0}
+                        width={chartWidth}
+                        height={Math.max(rows.length, 1) * ROW_HEIGHT + MARGINS.bottom}
+                        fill="transparent"
+                        onMouseMove={handleMouseMove}
+                        onMouseLeave={hideTooltip}
+                    />
+                    {tooltipOpen && _.isFinite(tooltipData?.rowIdx) ? (
+                        <rect
+                            x={0}
+                            y={tooltipData.rowIdx * ROW_HEIGHT - (ROW_HEIGHT - BAR_HEIGHT) / 2}
+                            width={chartWidth}
+                            height={ROW_HEIGHT}
+                            fill="#ececec"
+                            rx={2}
+                        />
+                    ) : null}
                     {rows.map((row, rowIdx) => {
                         const y = rowIdx * ROW_HEIGHT
-                        const barHeight = ROW_HEIGHT - 5
-                        const cy = y + barHeight / 2
+                        const cy = y + BAR_HEIGHT / 2
                         const radius = sizeBySampleCount && _.isFinite(row.value)
                             ? radiusScale(row.value)
-                            : 3.5
+                            : 2.5
                         return (
                             <g key={row.key}>
                                 {row.segments.map((segment, segmentIdx) => {
                                     const x0 = xScale(Math.max(segment.start, windowStart))
                                     const x1 = xScale(Math.min(segment.end, now))
+                                    if (x1 <= 0 || x0 >= chartWidth) return null
                                     return (
                                         <rect
                                             key={`${row.key}-${segmentIdx}`}
-                                            x={x0}
+                                            x={Math.max(x0, 0)}
                                             y={y}
-                                            width={Math.max(x1 - x0, 1)}
-                                            height={barHeight}
-                                            rx={2}
+                                            width={Math.max(Math.min(x1, chartWidth) - Math.max(x0, 0), 1)}
+                                            height={BAR_HEIGHT}
+                                            rx={1.5}
                                             fill={colorOf(segment.state_tag)}
                                             opacity={segment.faded ? 0.4 : 1}
-                                            onMouseMove={(event) => handleHover(event, { ...segment, row })}
-                                            onMouseLeave={hideTooltip}
-                                            style={{ cursor: "pointer" }}
+                                            pointerEvents="none"
                                         />
                                     )
                                 })}
-                                {row.markers.map((marker, markerIdx) => (
-                                    <circle
-                                        key={`${row.key}-marker-${markerIdx}`}
-                                        cx={xScale(marker.since)}
-                                        cy={cy}
-                                        r={radius}
-                                        fill={colorOf(marker.state_tag)}
-                                        stroke="#ffffff"
-                                        strokeWidth={0.8}
-                                        opacity={marker.faded ? 0.5 : 1}
-                                        onMouseMove={(event) => handleHover(event, { ...marker, row })}
-                                        onMouseLeave={hideTooltip}
-                                        style={{ cursor: "pointer" }}
-                                    />
-                                ))}
+                                {row.markers.map((marker, markerIdx) => {
+                                    const cx = xScale(marker.since)
+                                    if (cx < 0 || cx > chartWidth) return null
+                                    return (
+                                        <circle
+                                            key={`${row.key}-marker-${markerIdx}`}
+                                            cx={cx}
+                                            cy={cy}
+                                            r={radius}
+                                            fill={colorOf(marker.state_tag)}
+                                            stroke="#ffffff"
+                                            strokeWidth={0.6}
+                                            opacity={marker.faded ? 0.5 : 1}
+                                            pointerEvents="none"
+                                        />
+                                    )
+                                })}
                             </g>
                         )
                     })}
                     <AxisBottom
                         top={Math.max(rows.length, 1) * ROW_HEIGHT}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 90), 3)}
+                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
                         tickFormat={tickFormat}
                     />
                 </g>
@@ -130,8 +175,27 @@ export function HeartbeatLaneChart({
                     {_.isFunction(renderTooltip) ? renderTooltip(tooltipData) : null}
                 </TooltipInPortal>
             ) : null}
+            {sizeBySampleCount && radiusLegendValues.length > 0 ? (
+                <div className="flex center-items" style={{ gap: "1rem", padding: "0.25rem 0.5rem" }}>
+                    <span style={{ color: "#999999", fontSize: "0.75rem" }}>Circle size = samples:</span>
+                    {radiusLegendValues.map((value) => (
+                        <span key={value} className="flex center-items" style={{ gap: "0.3rem" }}>
+                            <span
+                                style={{
+                                    width: radiusScale(value) * 2,
+                                    height: radiusScale(value) * 2,
+                                    borderRadius: "50%",
+                                    backgroundColor: "#484848",
+                                    display: "inline-block"
+                                }}
+                            />
+                            <span style={{ fontSize: "0.75rem" }}>{formatValue(value)}</span>
+                        </span>
+                    ))}
+                </div>
+            ) : null}
         </div>
     )
 }
 
-HeartbeatLaneChart.propTypes = segmentProps
+HeartbeatLaneChart.propTypes = chartProps
