@@ -16,6 +16,7 @@ const chartProps = {
     width: PropTypes.number,
     days: PropTypes.number,
     domain: PropTypes.arrayOf(PropTypes.number),
+    windowEnd: PropTypes.number,
     sizeBySampleCount: PropTypes.bool,
     colorOf: PropTypes.func,
     tickFormat: PropTypes.func,
@@ -40,6 +41,7 @@ export function HeartbeatLaneChart({
     width = 900,
     days = 180,
     domain = undefined,
+    windowEnd = undefined,
     sizeBySampleCount = false,
     colorOf = () => "#cfcfcf",
     tickFormat = (value) => value.toLocaleDateString(),
@@ -53,17 +55,18 @@ export function HeartbeatLaneChart({
     const { containerRef, TooltipInPortal } = useTooltipInPortal({ detectBounds: true, scroll: true })
 
     const now = useMemo(() => Date.now(), [])
+    const segmentEnd = _.isFinite(windowEnd) ? windowEnd : now
     const height = MARGINS.top + MARGINS.bottom + Math.max(rows.length, 1) * ROW_HEIGHT
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
     const windowStart = now - days * 86400000
     // right padding so today is pressed against the very right edge of the plot with
     // some breathing room for the markers and the last tick label
-    const windowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
+    const paddedWindowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
 
     const xScale = useMemo(() => scaleTime({
-        domain: _.isArray(domain) && domain.length === 2 ? domain : [windowStart, windowEnd],
+        domain: _.isArray(domain) && domain.length === 2 ? domain : [windowStart, paddedWindowEnd],
         range: [0, chartWidth]
-    }), [chartWidth, domain, windowStart, windowEnd])
+    }), [chartWidth, domain, windowStart, paddedWindowEnd])
 
     const radiusScale = useMemo(() => {
         const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
@@ -78,7 +81,7 @@ export function HeartbeatLaneChart({
             return
         }
         const row = rows[rowIdx]
-        const time = Math.min(xScale.invert(coords.x - MARGINS.left).valueOf(), now)
+        const time = Math.min(xScale.invert(coords.x - MARGINS.left).valueOf(), segmentEnd)
         const segment = row.segments.find(
             (segment) => time >= Math.max(segment.start, windowStart) && time <= segment.end
         ) || null
@@ -129,7 +132,7 @@ export function HeartbeatLaneChart({
                             <g key={row.key}>
                                 {row.segments.map((segment, segmentIdx) => {
                                     const x0 = xScale(Math.max(segment.start, windowStart))
-                                    const x1 = xScale(Math.min(segment.end, now))
+                                    const x1 = xScale(Math.min(segment.end, segmentEnd))
                                     if (x1 <= 0 || x0 >= chartWidth) return null
                                     return (
                                         <rect
