@@ -29,6 +29,7 @@ export function HeartbeatCumulativeChart({
     tickFormat = (value) => value.toLocaleDateString(),
     renderTooltip = undefined,
     onBrushEnd = undefined,
+    selection = undefined,
     brushSelectionColor = "#484848"
 }) {
     const {
@@ -160,6 +161,20 @@ export function HeartbeatCumulativeChart({
                             />
                         ))}
                     </g>
+                    {_.isArray(selection) && brushStartRef.current === null ? (
+                        <rect
+                            x={_.clamp(xScale(selection[0]), 0, chartWidth)}
+                            y={0}
+                            width={Math.max(_.clamp(xScale(selection[1]), 0, chartWidth) - _.clamp(xScale(selection[0]), 0, chartWidth), 0)}
+                            height={chartHeight}
+                            fill={brushSelectionColor}
+                            opacity={0.12}
+                            stroke={brushSelectionColor}
+                            strokeOpacity={0.5}
+                            strokeWidth={1}
+                            pointerEvents="none"
+                        />
+                    ) : null}
                     <AxisLeft scale={yScale} tickFormat={(v) => abbreviateNumber(v)} pointerEvents="none" />
                     <AxisBottom
                         top={chartHeight}
@@ -189,5 +204,6 @@ HeartbeatCumulativeChart.propTypes = {
     tickFormat: PropTypes.func,
     renderTooltip: PropTypes.func,
     onBrushEnd: PropTypes.func,
+    selection: PropTypes.arrayOf(PropTypes.number),
     brushSelectionColor: PropTypes.string
 }

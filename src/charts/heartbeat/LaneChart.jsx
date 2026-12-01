@@ -16,6 +16,7 @@ const chartProps = {
     width: PropTypes.number,
     days: PropTypes.number,
     domain: PropTypes.arrayOf(PropTypes.number),
+    windowStart: PropTypes.number,
     windowEnd: PropTypes.number,
     sizeBySampleCount: PropTypes.bool,
     colorOf: PropTypes.func,
@@ -41,6 +42,7 @@ export function HeartbeatLaneChart({
     width = 900,
     days = 180,
     domain = undefined,
+    windowStart: windowStartProp = undefined,
     windowEnd = undefined,
     sizeBySampleCount = false,
     colorOf = () => "#cfcfcf",
@@ -58,7 +60,7 @@ export function HeartbeatLaneChart({
     const segmentEnd = _.isFinite(windowEnd) ? windowEnd : now
     const height = MARGINS.top + MARGINS.bottom + Math.max(rows.length, 1) * ROW_HEIGHT
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
-    const windowStart = now - days * 86400000
+    const windowStart = _.isFinite(windowStartProp) ? windowStartProp : now - days * 86400000
     // right padding so today is pressed against the very right edge of the plot with
     // some breathing room for the markers and the last tick label
     const paddedWindowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
