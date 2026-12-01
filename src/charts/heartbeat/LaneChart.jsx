@@ -7,7 +7,7 @@ import { SVG } from "../base/SVG"
 import { useTooltip, useTooltipInPortal } from "@visx/tooltip"
 import { localPoint } from "@visx/event"
 
-const MARGINS = { left: 50, right: 12, top: 6, bottom: 25 }
+const MARGINS = { left: 50, right: 40, top: 6, bottom: 25 }
 const ROW_HEIGHT = 12
 const BAR_HEIGHT = 4
 

@@ -8,16 +8,19 @@ import { useTooltip, useTooltipInPortal } from "@visx/tooltip"
 import { localPoint } from "@visx/event"
 import { abbreviateNumber } from "../../transforms/numbers"
 
-const MARGINS = { left: 50, right: 12, top: 10, bottom: 25 }
+const MARGINS = { left: 50, right: 40, top: 10, bottom: 25 }
 const MIN_BRUSH_MS = 86400000
+const HANDLE_WIDTH = 6
 
 /**
  * @description Stacked area chart of the number of entries per category (e.g. submissions
  * per state) per day, stacked bottom-up in the order of stateOrder. colors come from
  * colorOf(state_tag). Hovering shows a tooltip for the nearest day (content via the
- * renderTooltip render prop). Dragging a rectangle horizontally selects a time range
- * which is committed via onBrushEnd([startMs, endMs]) on mouse up (brush like the visx
- * brush, but on the same capture rect as the hover so the tooltips keep working).
+ * renderTooltip render prop). The chart acts as a fixed overview: the selection prop
+ * marks a time range (e.g. the time frame shown in another chart) as a rectangle with
+ * thick left and right drag handles. Dragging a new rectangle, or dragging the handles,
+ * changes the range and commits it via onBrushEnd([startMs, endMs]) - clamped to the
+ * x domain, so the very right edge selects today.
  */
 export function HeartbeatCumulativeChart({
     cumulative = [],
@@ -38,8 +41,9 @@ export function HeartbeatCumulativeChart({
     } = useTooltip()
     const { containerRef, TooltipInPortal } = useTooltipInPortal({ detectBounds: true, scroll: true })
 
-    const brushStartRef = useRef(null)
-    const [brushSelection, setBrushSelection] = useState(null)
+    // drag state: { mode: "new" | "left" | "right", start, end } while dragging
+    const dragRef = useRef(null)
+    const [dragSelection, setDragSelection] = useState(null)
 
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
     const chartHeight = Math.max(height - MARGINS.top - MARGINS.bottom, 50)
@@ -81,14 +85,25 @@ export function HeartbeatCumulativeChart({
         return { state_tag, d }
     }), [cum, cumulative, stateOrder, xScale, yScale])
 
+    const clampToDomain = (time) => {
+        const [domainStart, domainEnd] = xScale.domain()
+        return _.clamp(time, domainStart.valueOf(), domainEnd.valueOf())
+    }
+
     const timeFromX = (event) => (
         xScale.invert(localPoint(event.target.ownerSVGElement, event).x - MARGINS.left).valueOf()
     )
 
     const handleMouseMove = (event) => {
-        const time = timeFromX(event)
-        if (brushStartRef.current !== null) {
-            setBrushSelection([brushStartRef.current, time])
+        const time = clampToDomain(timeFromX(event))
+        if (dragRef.current !== null) {
+            if (dragRef.current.mode === "new") {
+                setDragSelection([dragRef.current.start, time])
+            } else if (dragRef.current.mode === "left") {
+                setDragSelection([time, dragRef.current.end])
+            } else if (dragRef.current.mode === "right") {
+                setDragSelection([dragRef.current.start, time])
+            }
             hideTooltip()
             return
         }
@@ -101,24 +116,42 @@ export function HeartbeatCumulativeChart({
         })
     }
 
-    const handleMouseDown = (event) => {
+    const startDrag = (mode, start, end) => {
         if (!_.isFunction(onBrushEnd)) return
-        brushStartRef.current = timeFromX(event)
-        setBrushSelection(null)
+        dragRef.current = { mode, start, end }
+        setDragSelection([start, end])
     }
 
-    const handleMouseUp = () => {
-        if (brushStartRef.current === null) return
-        const selection = brushSelection
-        brushStartRef.current = null
-        setBrushSelection(null)
+    const handleMouseDown = (event) => {
+        startDrag("new", clampToDomain(timeFromX(event)), null)
+    }
+
+    const commitDrag = () => {
+        if (dragRef.current === null) return
+        const drag = dragRef.current
+        const selection = dragSelection
+        dragRef.current = null
+        setDragSelection(null)
         if (!_.isArray(selection)) return
-        const start = Math.min(selection[0], selection[1])
-        const end = Math.max(selection[0], selection[1])
+        const start = clampToDomain(Math.min(selection[0], selection[1]))
+        const end = clampToDomain(Math.max(selection[0], selection[1]))
         if (end - start >= MIN_BRUSH_MS && _.isFunction(onBrushEnd)) {
             onBrushEnd([start, end])
         }
+        void drag
     }
+
+    const handleMouseLeave = () => {
+        if (dragRef.current !== null) {
+            // leaving the chart while dragging commits the current range instead
+            // of silently dropping it
+            commitDrag()
+            return
+        }
+        hideTooltip()
+    }
+
+    const activeSelection = _.isArray(dragSelection) ? dragSelection : (_.isArray(selection) ? selection : null)
 
     return (
         <div ref={containerRef}>
@@ -128,28 +161,60 @@ export function HeartbeatCumulativeChart({
                         <rect x={0} y={-MARGINS.top} width={chartWidth} height={chartHeight + MARGINS.top} />
                     </clipPath>
                 </defs>
-                <g transform={`translate(${MARGINS.left}, ${MARGINS.top})`}>
+                <g
+                    transform={`translate(${MARGINS.left}, ${MARGINS.top})`}
+                    onMouseMove={handleMouseMove}
+                    onMouseUp={commitDrag}
+                    onMouseLeave={handleMouseLeave}
+                >
                     <rect
                         x={0}
                         y={0}
-                        width={chartWidth}
+                        width={chartWidth + MARGINS.right}
                         height={chartHeight}
                         fill="transparent"
-                        onMouseMove={handleMouseMove}
                         onMouseDown={handleMouseDown}
-                        onMouseUp={handleMouseUp}
-                        onMouseLeave={() => { brushStartRef.current = null; setBrushSelection(null); hideTooltip() }}
                     />
-                    {_.isArray(brushSelection) ? (
-                        <rect
-                            x={xScale(_.min(brushSelection))}
-                            y={0}
-                            width={Math.max(xScale(_.max(brushSelection)) - xScale(_.min(brushSelection)), 0)}
-                            height={chartHeight}
-                            fill={brushSelectionColor}
-                            opacity={0.15}
-                            pointerEvents="none"
-                        />
+                    {_.isArray(activeSelection) ? (
+                        (() => {
+                            const x0 = _.clamp(xScale(Math.min(...activeSelection)), 0, chartWidth)
+                            const x1 = _.clamp(xScale(Math.max(...activeSelection)), 0, chartWidth)
+                            const handleX = (x) => _.clamp(x - HANDLE_WIDTH / 2, 0, chartWidth - HANDLE_WIDTH)
+                            return (
+                                <g pointerEvents="none">
+                                    <rect
+                                        x={x0}
+                                        y={0}
+                                        width={Math.max(x1 - x0, 0)}
+                                        height={chartHeight}
+                                        fill={brushSelectionColor}
+                                        opacity={0.12}
+                                        stroke={brushSelectionColor}
+                                        strokeOpacity={0.5}
+                                        strokeWidth={1}
+                                    />
+                                    {_.isFunction(onBrushEnd) ? ["left", "right"].map((side) => (
+                                        <rect
+                                            key={side}
+                                            x={handleX(side === "left" ? x0 : x1)}
+                                            y={0}
+                                            width={HANDLE_WIDTH}
+                                            height={chartHeight}
+                                            fill={brushSelectionColor}
+                                            opacity={0.55}
+                                            rx={2}
+                                            style={{ cursor: "ew-resize", pointerEvents: "all" }}
+                                            onMouseDown={(event) => {
+                                                event.stopPropagation()
+                                                const start = Math.min(...activeSelection)
+                                                const end = Math.max(...activeSelection)
+                                                startDrag(side === "left" ? "left" : "right", start, end)
+                                            }}
+                                        />
+                                    )) : null}
+                                </g>
+                            )
+                        })()
                     ) : null}
                     <g clipPath={`url(#${clipPathId})`} pointerEvents="none">
                         {paths.map(({ state_tag, d }) => (
@@ -161,20 +226,6 @@ export function HeartbeatCumulativeChart({
                             />
                         ))}
                     </g>
-                    {_.isArray(selection) && brushStartRef.current === null ? (
-                        <rect
-                            x={_.clamp(xScale(selection[0]), 0, chartWidth)}
-                            y={0}
-                            width={Math.max(_.clamp(xScale(selection[1]), 0, chartWidth) - _.clamp(xScale(selection[0]), 0, chartWidth), 0)}
-                            height={chartHeight}
-                            fill={brushSelectionColor}
-                            opacity={0.12}
-                            stroke={brushSelectionColor}
-                            strokeOpacity={0.5}
-                            strokeWidth={1}
-                            pointerEvents="none"
-                        />
-                    ) : null}
                     <AxisLeft scale={yScale} tickFormat={(v) => abbreviateNumber(v)} pointerEvents="none" />
                     <AxisBottom
                         top={chartHeight}
