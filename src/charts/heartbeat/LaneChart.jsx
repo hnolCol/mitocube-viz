@@ -177,7 +177,7 @@ export function HeartbeatLaneChart({
                 </g>
             </SVG>
             {tooltipOpen && tooltipData ? (
-                <TooltipInPortal top={tooltipTop} left={tooltipLeft} style={{ zIndex: 1000, pointerEvents: "none" }}>
+                <TooltipInPortal top={tooltipTop} left={tooltipLeft}>
                     {_.isFunction(renderTooltip) ? renderTooltip(tooltipData) : null}
                 </TooltipInPortal>
             ) : null}
