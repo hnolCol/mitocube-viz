@@ -95,13 +95,37 @@ export function HeartbeatLaneChart({
     }
 
     const radiusLegendValues = useMemo(() => {
-        if (!sizeBySampleCount) return []
         const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
         return _.uniq([1, Math.max(Math.round(maxValue / 2), 2), Math.max(maxValue, 3)])
-    }, [rows, sizeBySampleCount])
+    }, [rows])
 
     return (
         <div ref={containerRef}>
+            {radiusLegendValues.length > 0 ? (
+                <div
+                    className="flex center-items"
+                    style={{
+                        gap: "1rem", padding: "0.25rem 0.5rem", minHeight: "1.5rem",
+                        opacity: sizeBySampleCount ? 1 : 0.35
+                    }}
+                >
+                    <span style={{ color: "#999999", fontSize: "0.75rem" }}>Circle size = samples:</span>
+                    {radiusLegendValues.map((value) => (
+                        <span key={value} className="flex center-items" style={{ gap: "0.3rem" }}>
+                            <span
+                                style={{
+                                    width: radiusScale(value) * 2,
+                                    height: radiusScale(value) * 2,
+                                    borderRadius: "50%",
+                                    backgroundColor: "#484848",
+                                    display: "inline-block"
+                                }}
+                            />
+                            <span style={{ fontSize: "0.75rem" }}>{formatValue(value)}</span>
+                        </span>
+                    ))}
+                </div>
+            ) : null}
             <SVG width={width} height={height} svgID="heartbeat-lane">
                 <g transform={`translate(${MARGINS.left}, ${MARGINS.top})`}>
                     <rect
@@ -182,25 +206,6 @@ export function HeartbeatLaneChart({
                 <TooltipInPortal top={tooltipTop} left={tooltipLeft}>
                     {_.isFunction(renderTooltip) ? renderTooltip(tooltipData) : null}
                 </TooltipInPortal>
-            ) : null}
-            {sizeBySampleCount && radiusLegendValues.length > 0 ? (
-                <div className="flex center-items" style={{ gap: "1rem", padding: "0.25rem 0.5rem" }}>
-                    <span style={{ color: "#999999", fontSize: "0.75rem" }}>Circle size = samples:</span>
-                    {radiusLegendValues.map((value) => (
-                        <span key={value} className="flex center-items" style={{ gap: "0.3rem" }}>
-                            <span
-                                style={{
-                                    width: radiusScale(value) * 2,
-                                    height: radiusScale(value) * 2,
-                                    borderRadius: "50%",
-                                    backgroundColor: "#484848",
-                                    display: "inline-block"
-                                }}
-                            />
-                            <span style={{ fontSize: "0.75rem" }}>{formatValue(value)}</span>
-                        </span>
-                    ))}
-                </div>
             ) : null}
         </div>
     )
