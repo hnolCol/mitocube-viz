@@ -22,6 +22,17 @@ const HANDLE_WIDTH = 6
  * changes the range and commits it via onBrushEnd([startMs, endMs]) - clamped to the
  * x domain, so the very right edge selects today.
  */
+/**
+ * @description Estimates how many x axis ticks fit given the width of one formatted
+ * tick label (measured via the tickFormat itself), so the labels never overlap
+ * regardless of the chart width and the window length.
+ */
+function getNumTicks(chartWidth, tickFormat) {
+    const sample = String(tickFormat(new Date()))
+    const estimatedLabelWidth = Math.max(sample.length * 6 + 14, 50)
+    return Math.max(Math.floor(chartWidth / estimatedLabelWidth), 2)
+}
+
 export function HeartbeatCumulativeChart({
     cumulative = [],
     width = 900,
@@ -245,7 +256,7 @@ export function HeartbeatCumulativeChart({
                     <AxisBottom
                         top={chartHeight}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
+                        numTicks={getNumTicks(chartWidth, tickFormat)}
                         tickFormat={tickFormat}
                         pointerEvents="none"
                     />

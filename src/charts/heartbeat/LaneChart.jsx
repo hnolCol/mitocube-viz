@@ -37,6 +37,17 @@ const chartProps = {
  * pointer events. The tooltip content is rendered by the renderTooltip render prop,
  * which receives { row, segment, time }.
  */
+/**
+ * @description Estimates how many x axis ticks fit given the width of one formatted
+ * tick label (measured via the tickFormat itself), so the labels never overlap
+ * regardless of the chart width and the window length.
+ */
+function getNumTicks(chartWidth, tickFormat) {
+    const sample = String(tickFormat(new Date()))
+    const estimatedLabelWidth = Math.max(sample.length * 6 + 14, 50)
+    return Math.max(Math.floor(chartWidth / estimatedLabelWidth), 2)
+}
+
 export function HeartbeatLaneChart({
     rows = [],
     width = 900,
@@ -61,14 +72,11 @@ export function HeartbeatLaneChart({
     const height = MARGINS.top + MARGINS.bottom + Math.max(rows.length, 1) * ROW_HEIGHT
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
     const windowStart = _.isFinite(windowStartProp) ? windowStartProp : now - days * 86400000
-    // right padding so today is pressed against the very right edge of the plot with
-    // some breathing room for the markers and the last tick label
-    const paddedWindowEnd = now + Math.max(days * 86400000 * 0.02, 2 * 86400000)
 
     const xScale = useMemo(() => scaleTime({
-        domain: _.isArray(domain) && domain.length === 2 ? domain : [windowStart, paddedWindowEnd],
+        domain: _.isArray(domain) && domain.length === 2 ? domain : [windowStart, segmentEnd],
         range: [0, chartWidth]
-    }), [chartWidth, domain, windowStart, paddedWindowEnd])
+    }), [chartWidth, domain, windowStart, segmentEnd])
 
     const radiusScale = useMemo(() => {
         const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
@@ -198,7 +206,7 @@ export function HeartbeatLaneChart({
                     <AxisBottom
                         top={Math.max(rows.length, 1) * ROW_HEIGHT}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
+                        numTicks={getNumTicks(chartWidth, tickFormat)}
                         tickFormat={tickFormat}
                     />
                 </g>
