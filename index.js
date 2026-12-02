@@ -41,6 +41,7 @@ import { normalizeQuantiles } from "./src/utils/quantiles"
 import { SERIES_COLORS, seriesColor } from "./src/colors/series"
 import { HeartbeatLaneChart } from "./src/charts/heartbeat/LaneChart"
 import { HeartbeatCumulativeChart } from "./src/charts/heartbeat/CumulativeChart"
+import { AlluvialFlowChart } from "./src/charts/flows/FlowDiagram"
 
 export default {
 
@@ -86,6 +87,9 @@ export default {
             "HeartbeatLaneChart": HeartbeatLaneChart,
             "HeartbeatCumulativeChart": HeartbeatCumulativeChart
                     },
+        "flows": {
+            "AlluvialFlowChart": AlluvialFlowChart
+        },
         "state": {
             "RingGauge": RingGauge,
             "ProportionBar": ProportionBar,
