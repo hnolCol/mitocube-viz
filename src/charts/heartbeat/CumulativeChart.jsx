@@ -242,6 +242,21 @@ export function HeartbeatCumulativeChart({
                         ))}
                     </g>
                     <AxisLeft scale={yScale} tickFormat={(v) => abbreviateNumber(v)} pointerEvents="none" />
+                    {(() => {
+                        const nowX = xScale(Date.now())
+                        return nowX >= 0 && nowX <= chartWidth ? (
+                            <line
+                                x1={nowX}
+                                x2={nowX}
+                                y1={0}
+                                y2={chartHeight}
+                                stroke="#666666"
+                                strokeWidth={1.5}
+                                strokeDasharray="4 3"
+                                pointerEvents="none"
+                            />
+                        ) : null
+                    })()}
                     <AxisBottom
                         top={chartHeight}
                         scale={xScale}
