@@ -8,8 +8,8 @@ import { useTooltip, useTooltipInPortal } from "@visx/tooltip"
 import { localPoint } from "@visx/event"
 
 const MARGINS = { left: 50, right: 40, top: 6, bottom: 25 }
-const ROW_HEIGHT = 12
-const BAR_HEIGHT = 4
+const ROW_HEIGHT = 13
+const BAR_HEIGHT = 3
 
 const chartProps = {
     rows: PropTypes.array.isRequired,
@@ -72,7 +72,7 @@ export function HeartbeatLaneChart({
 
     const radiusScale = useMemo(() => {
         const maxValue = _.get(_.maxBy(rows, "value"), "value", 1)
-        return scaleSqrt({ domain: [0, Math.max(maxValue, 1)], range: [2, 7] })
+        return scaleSqrt({ domain: [0, Math.max(maxValue, 1)], range: [3, 9] })
     }, [rows])
 
     const handleMouseMove = (event) => {
@@ -150,10 +150,11 @@ export function HeartbeatLaneChart({
                     ) : null}
                     {rows.map((row, rowIdx) => {
                         const y = rowIdx * ROW_HEIGHT
-                        const cy = y + BAR_HEIGHT / 2
+                        const barY = y + (ROW_HEIGHT - BAR_HEIGHT) / 2
+                        const cy = y + ROW_HEIGHT / 2
                         const radius = sizeBySampleCount && _.isFinite(row.value)
                             ? radiusScale(row.value)
-                            : 2.5
+                            : 3.5
                         return (
                             <g key={row.key}>
                                 {row.segments.map((segment, segmentIdx) => {
@@ -164,7 +165,7 @@ export function HeartbeatLaneChart({
                                         <rect
                                             key={`${row.key}-${segmentIdx}`}
                                             x={Math.max(x0, 0)}
-                                            y={y}
+                                            y={barY}
                                             width={Math.max(Math.min(x1, chartWidth) - Math.max(x0, 0), 1)}
                                             height={BAR_HEIGHT}
                                             rx={1.5}

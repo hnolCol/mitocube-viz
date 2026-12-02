@@ -103,6 +103,13 @@ export function HeartbeatCumulativeChart({
                 setDragSelection([time, dragRef.current.end])
             } else if (dragRef.current.mode === "right") {
                 setDragSelection([dragRef.current.start, time])
+            } else if (dragRef.current.mode === "move") {
+                // pan the whole selection: keep its duration, shift the start by the offset
+                const [domainStart, domainEnd] = xScale.domain()
+                const duration = dragRef.current.end - dragRef.current.start
+                const maxStart = domainEnd.valueOf() - duration
+                const newStart = _.clamp(time - dragRef.current.grabOffset, domainStart.valueOf(), maxStart)
+                setDragSelection([newStart, newStart + duration])
             }
             hideTooltip()
             return
@@ -116,9 +123,9 @@ export function HeartbeatCumulativeChart({
         })
     }
 
-    const startDrag = (mode, start, end) => {
+    const startDrag = (mode, start, end, grabOffset = 0) => {
         if (!_.isFunction(onBrushEnd)) return
-        dragRef.current = { mode, start, end }
+        dragRef.current = { mode, start, end, grabOffset }
         setDragSelection([start, end])
     }
 
@@ -192,6 +199,14 @@ export function HeartbeatCumulativeChart({
                                         stroke={brushSelectionColor}
                                         strokeOpacity={0.5}
                                         strokeWidth={1}
+                                        style={_.isFunction(onBrushEnd) ? { pointerEvents: "all", cursor: "grab" } : undefined}
+                                        onMouseDown={(event) => {
+                                            if (!_.isFunction(onBrushEnd)) return
+                                            event.stopPropagation()
+                                            const start = Math.min(...activeSelection)
+                                            const end = Math.max(...activeSelection)
+                                            startDrag("move", start, end, clampToDomain(timeFromX(event)) - start)
+                                        }}
                                     />
                                     {_.isFunction(onBrushEnd) ? ["left", "right"].map((side) => (
                                         <rect
