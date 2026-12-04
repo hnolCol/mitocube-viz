@@ -27,8 +27,8 @@ const HANDLE_WIDTH = 6
  * bold (e.g. "15 days ago"), the following lines in normal weight below it (e.g.
  * the date). Single-line labels render as before.
  */
-function MultilineTick({ formattedTickValue = "", ...textProps }) {
-    const lines = String(formattedTickValue).split("\n")
+function MultilineTick({ formattedValue = "", ...textProps }) {
+    const lines = String(formattedValue).split("\n")
     return (
         <text {...textProps}>
             {lines.map((line, idx) => (
