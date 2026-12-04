@@ -22,7 +22,8 @@ const chartProps = {
     colorOf: PropTypes.func,
     tickFormat: PropTypes.func,
     renderTooltip: PropTypes.func,
-    formatValue: PropTypes.func
+    formatValue: PropTypes.func,
+    minRows: PropTypes.number
 }
 
 /**
@@ -37,6 +38,43 @@ const chartProps = {
  * pointer events. The tooltip content is rendered by the renderTooltip render prop,
  * which receives { row, segment, time }.
  */
+/**
+ * @description Tick component rendering multi-line tick labels: the first line is
+ * bold (e.g. "15 days ago"), the following lines in normal weight below it (e.g.
+ * the date). Single-line labels render as before.
+ */
+function MultilineTick({ formattedTickValue = "", ...textProps }) {
+    const lines = String(formattedTickValue).split("\n")
+    return (
+        <text {...textProps}>
+            {lines.map((line, idx) => (
+                <tspan
+                    key={idx}
+                    x={textProps.x}
+                    dy={idx === 0 ? 0 : "1.2em"}
+                    fontWeight={idx === 0 ? 600 : 400}
+                >
+                    {line}
+                </tspan>
+            ))}
+        </text>
+    )
+}
+
+/**
+ * @description Estimates how many x axis ticks fit, based on the widest formatted tick
+ * label across the domain (multi-line labels measured by their longest line), so the
+ * labels never overlap regardless of the chart width and the window length.
+ */
+function getNumTicks(xScale, chartWidth, tickFormat) {
+    const [domainStart, domainEnd] = xScale.domain()
+    const samples = [domainStart, new Date((domainStart.valueOf() + domainEnd.valueOf()) / 2), domainEnd]
+        .map((value) => String(tickFormat(value)))
+    const longestLine = _.max(samples.flatMap((sample) => sample.split("\n").map((line) => line.length)))
+    const estimatedLabelWidth = Math.max(longestLine * 7 + 70, 100)
+    return Math.max(Math.floor(chartWidth / estimatedLabelWidth), 3)
+}
+
 export function HeartbeatLaneChart({
     rows = [],
     width = 900,
@@ -48,7 +86,8 @@ export function HeartbeatLaneChart({
     colorOf = () => "#cfcfcf",
     tickFormat = (value) => value.toLocaleDateString(),
     renderTooltip = undefined,
-    formatValue = (value) => String(value)
+    formatValue = (value) => String(value),
+    minRows = undefined
 }) {
     const {
         tooltipData, tooltipLeft, tooltipTop, tooltipOpen,
@@ -58,7 +97,10 @@ export function HeartbeatLaneChart({
 
     const now = useMemo(() => Date.now(), [])
     const segmentEnd = _.isFinite(windowEnd) ? windowEnd : now
-    const height = MARGINS.top + MARGINS.bottom + Math.max(rows.length, 1) * ROW_HEIGHT
+    // keep a minimum height (e.g. the unfiltered row count) so filtering rows in and
+    // out does not make the chart jump - it only grows beyond the minimum
+    const rowsHeight = Math.max(rows.length, _.isFinite(minRows) ? minRows : 0, 1) * ROW_HEIGHT
+    const height = MARGINS.top + MARGINS.bottom + rowsHeight
     const chartWidth = Math.max(width - MARGINS.left - MARGINS.right, 100)
     const windowStart = _.isFinite(windowStartProp) ? windowStartProp : now - days * 86400000
     // right padding so today is pressed against the very right edge of the plot with
@@ -132,7 +174,7 @@ export function HeartbeatLaneChart({
                         x={0}
                         y={0}
                         width={chartWidth}
-                        height={Math.max(rows.length, 1) * ROW_HEIGHT + MARGINS.bottom}
+                        height={rowsHeight + MARGINS.bottom}
                         fill="transparent"
                         onMouseMove={handleMouseMove}
                         onMouseLeave={hideTooltip}
@@ -202,7 +244,7 @@ export function HeartbeatLaneChart({
                                 x1={nowX}
                                 x2={nowX}
                                 y1={0}
-                                y2={Math.max(rows.length, 1) * ROW_HEIGHT}
+                                y2={rowsHeight}
                                 stroke="#666666"
                                 strokeWidth={1.5}
                                 strokeDasharray="4 3"
@@ -211,10 +253,11 @@ export function HeartbeatLaneChart({
                         ) : null
                     })()}
                     <AxisBottom
-                        top={Math.max(rows.length, 1) * ROW_HEIGHT}
+                        top={rowsHeight}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
+                        numTicks={getNumTicks(xScale, chartWidth, tickFormat)}
                         tickFormat={tickFormat}
+                        tickComponent={MultilineTick}
                     />
                 </g>
             </SVG>
