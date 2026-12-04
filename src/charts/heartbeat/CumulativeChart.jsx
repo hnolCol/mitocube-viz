@@ -22,6 +22,43 @@ const HANDLE_WIDTH = 6
  * changes the range and commits it via onBrushEnd([startMs, endMs]) - clamped to the
  * x domain, so the very right edge selects today.
  */
+/**
+ * @description Tick component rendering multi-line tick labels: the first line is
+ * bold (e.g. "15 days ago"), the following lines in normal weight below it (e.g.
+ * the date). Single-line labels render as before.
+ */
+function MultilineTick({ formattedTickValue = "", ...textProps }) {
+    const lines = String(formattedTickValue).split("\n")
+    return (
+        <text {...textProps}>
+            {lines.map((line, idx) => (
+                <tspan
+                    key={idx}
+                    x={textProps.x}
+                    dy={idx === 0 ? 0 : "1.2em"}
+                    fontWeight={idx === 0 ? 600 : 400}
+                >
+                    {line}
+                </tspan>
+            ))}
+        </text>
+    )
+}
+
+/**
+ * @description Estimates how many x axis ticks fit, based on the widest formatted tick
+ * label across the domain (multi-line labels measured by their longest line), so the
+ * labels never overlap regardless of the chart width and the window length.
+ */
+function getNumTicks(xScale, chartWidth, tickFormat) {
+    const [domainStart, domainEnd] = xScale.domain()
+    const samples = [domainStart, new Date((domainStart.valueOf() + domainEnd.valueOf()) / 2), domainEnd]
+        .map((value) => String(tickFormat(value)))
+    const longestLine = _.max(samples.flatMap((sample) => sample.split("\n").map((line) => line.length)))
+    const estimatedLabelWidth = Math.max(longestLine * 7 + 70, 100)
+    return Math.max(Math.floor(chartWidth / estimatedLabelWidth), 3)
+}
+
 export function HeartbeatCumulativeChart({
     cumulative = [],
     width = 900,
@@ -260,8 +297,9 @@ export function HeartbeatCumulativeChart({
                     <AxisBottom
                         top={chartHeight}
                         scale={xScale}
-                        numTicks={Math.max(Math.floor(chartWidth / 130), 3)}
+                        numTicks={getNumTicks(xScale, chartWidth, tickFormat)}
                         tickFormat={tickFormat}
+                        tickComponent={MultilineTick}
                         pointerEvents="none"
                     />
                 </g>
